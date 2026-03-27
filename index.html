@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>🌍 نظام الحماية العالمي الشامل v11.0</title>
+
+<!-- Leaflet CSS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+
+<style>
+body {
+    margin: 0;
+    font-family: Arial;
+    background: #121212;
+    color: white;
+}
+
+.container {
+    padding: 10px;
+}
+
+.tabs {
+    display: flex;
+    background: #1e1e1e;
+    border-bottom: 2px solid #333;
+}
+
+.tab {
+    padding: 12px 20px;
+    cursor: pointer;
+}
+
+.tab.active {
+    background: #2c2c2c;
+    font-weight: bold;
+}
+
+.tab-content {
+    display: none;
+    padding: 20px;
+}
+
+.tab-content.active {
+    display: block;
+}
+
+input, button {
+    padding: 10px;
+    margin: 5px;
+    border-radius: 8px;
+    border: none;
+    width: 60%;
+}
+
+button {
+    background: #3498db;
+    color: white;
+    cursor: pointer;
+}
+
+textarea {
+    width: 80%;
+    height: 300px;
+    background: #1e1e1e;
+    color: white;
+    border-radius: 10px;
+    padding: 10px;
+}
+
+.card {
+    width: 60%;
+    height: 200px;
+    margin-top: 20px;
+    border-radius: 15px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+}
+
+#map {
+    height: 500px;
+    border-radius: 15px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<!-- التبويبات -->
+<div class="tabs">
+    <div class="tab active" onclick="openTab(0)">📚 الموسوعة الذكية</div>
+    <div class="tab" onclick="openTab(1)">🚨 نظام الإنذار والطقس</div>
+    <div class="tab" onclick="openTab(2)">🗺️ الخريطة التفاعلية</div>
+</div>
+
+<!-- الموسوعة -->
+<div class="tab-content active">
+    <h2>ابحث عن أي كارثة بلهجتك (مثلاً: وش اسوي في الحريقة؟)</h2>
+    <input id="searchInput" placeholder="اكتب سؤالك هنا...">
+    <br>
+    <button onclick="smartSearch()">تحليل ونطق 🔊</button>
+    <br>
+    <textarea id="output"></textarea>
+</div>
+
+<!-- الطقس -->
+<div class="tab-content">
+    <input id="city" placeholder="اسم المدينة">
+    <br>
+    <input id="rain" placeholder="كمية المطر (ملم)">
+    <br>
+    <button onclick="analyzeWeather()">تحليل حالة الطوارئ ⚡</button>
+
+    <div id="weatherCard" class="card" style="background:#2ecc71;">
+        بانتظار البيانات...
+    </div>
+</div>
+
+<!-- الخريطة -->
+<div class="tab-content">
+    <div id="map"></div>
+</div>
+
+</div>
+
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+// التبويبات
+function openTab(index) {
+    document.querySelectorAll(".tab").forEach((t,i)=>{
+        t.classList.toggle("active", i===index);
+    });
+    document.querySelectorAll(".tab-content").forEach((c,i)=>{
+        c.classList.toggle("active", i===index);
+    });
+}
+
+// قاعدة المعرفة
+const kb = {
+    "الزلازل": {
+        keywords: ["زلزال","هزة","رجفة","تزلزل","هزات","earthquake"],
+        info: "الزلازل هي اهتزازات ناتجة عن تحرك الصفائح التكتونية. \nأسبابها: ضغط باطن الأرض أو النشاط البركاني.\nنتائجها: انهيار المباني، تسونامي، وشقوق أرضية.",
+        action: "1. انبطح على الأرض.\n2. تغطى تحت طاولة صلبة.\n3. تمسك جيداً حتى يتوقف الاهتزاز.\n4. ابتعد عن النوافذ والمصاعد.",
+        voice: "عند حدوث هزة أرضية، احتمِ تحت جسم صلب وابتعد عن الزجاج والمصاعد."
+    },
+    "الفيضانات": {
+        keywords: ["فيضان","سيل","سيول","غرق","موية","امطار","flood"],
+        info: "تراكم مياه الأمطار بغزارة يغمر اليابسة. \nأسبابها: عواصف رعدية، ذوبان ثلوج، أو انهيار سدود.",
+        action: "1. انتقل للأدوار العليا.\n2. افصل الكهرباء تماماً.\n3. لا تحاول المشي أو القيادة في المياه الجارية.\n4. استمع لتعليمات الدفاع المدني.",
+        voice: "في حال وجود سيول، اترك المناطق المنخفضة فورا ولا تعبر مجاري المياه بالسيارة."
+    },
+    "البراكين": {
+        keywords: ["بركان","حمم","لافا","رماد","انفجار جبل","volcano"],
+        info: "خروج الصهارة والغازات من باطن الأرض. \nأسبابها: تحرك الحمم تحت القشرة الأرضية.\nنتائجها: تدمير الغطاء النباتي وتلوث الهواء بالرماد.",
+        action: "1. ارتدِ ملابس طويلة وأقنعة.\n2. اتبع طرق الإخلاء المحددة.\n3. ابقَ بعيداً عن مجاري الوديان القريبة من البركان.",
+        voice: "عند ثوران البركان، ارتد قناعا لحماية تنفسك واتبع تعليمات الإخلاء فورا."
+    },
+    "الحرائق": {
+        keywords: ["حريق","حريقة","نار","دخان","ولعت","شعلة","fire"],
+        info: "نيران سريعة الانتشار في الغابات أو المباني. \nأسبابها: ماس كهربائي، حرارة عالية، أو إهمال.\nنتائجها: خسائر في الأرواح وتدمير للبيئة.",
+        action: "1. ابقَ منخفضاً لتجنب الدخان السام.\n2. استخدم مخرج الطوارئ.\n3. لا تفتح الأبواب الساخنة.\n4. اتصل بالإسعاف والدفاع المدني فوراً.",
+        voice: "إذا شممت رائحة دخان أو رأيت نارا، اخرج من المكان فورا وابق منخفضا لتجنب الدخان."
+    }
+};
+
+// البحث الذكي
+function smartSearch(){
+    const query = document.getElementById("searchInput").value.toLowerCase();
+    const output = document.getElementById("output");
+    output.value = "";
+    let found = false;
+
+    for (let key in kb){
+        const data = kb[key];
+        if (data.keywords.some(word => query.includes(word))){
+            found = true;
+            let res = `📍 الموضوع: ${key}\n==============================\n`;
+            res += `📝 معلومات: ${data.info}\n\n`;
+            res += `🛡️ كيف تتصرف: \n${data.action}`;
+            output.value = res;
+
+            speak(data.voice);
+            break;
+        }
+    }
+
+    if(!found){
+        const err = "لم أجد معلومات دقيقة، حاول استخدام كلمات مثل (زلزال، سيل، نار، بركان).";
+        output.value = err;
+        speak("عذرا لم أفهم القصد");
+    }
+}
+
+// الصوت
+function speak(text){
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = "ar-SA";
+    utterance.rate = 1;
+    speechSynthesis.speak(utterance);
+}
+
+// الطقس
+function analyzeWeather(){
+    const city = document.getElementById("city").value;
+    let rain = document.getElementById("rain").value;
+    const card = document.getElementById("weatherCard");
+
+    if(!rain || isNaN(rain)){
+        alert("يرجى إدخال رقم في كمية الأمطار");
+        return;
+    }
+
+    rain = parseFloat(rain);
+    const temp = Math.floor(Math.random()*31)+15;
+
+    let status, color, msg;
+
+    if(rain > 50){
+        status = "🚨 خطر فيضان!";
+        color = "#e74c3c";
+        msg = "أخلِ المناطق المنخفضة فوراً!";
+    } else if(rain > 20){
+        status = "⚠️ تحذير: أمطار غزيرة";
+        color = "#f1c40f";
+        msg = "انتبه لمجاري السيول.";
+    } else {
+        status = "✅ حالة مستقرة";
+        color = "#2ecc71";
+        msg = "الجو آمن حالياً.";
+    }
+
+    card.style.background = color;
+    card.innerText = `المدينة: ${city}\nالحرارة: ${temp}°C\nالحالة: ${status}\n${msg}`;
+}
+
+// الخريطة
+const map = L.map('map').setView([24.7, 46.7], 6);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap'
+}).addTo(map);
+
+</script>
+
+</body>
+</html>
